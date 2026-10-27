@@ -57,17 +57,24 @@
   },
   {
     "repo_path": "system/software_defined_vehicle/samples",
-    "patch_filename": "patches/system_software_defined_vehicle_samples_hackathon_task.patch",
-    "description": "Add AirbagTester service bundle and hackathon debugging tasks in CarController and VHAL proxy",
-    "tag": "hackathon-task",
+    "patch_filename": "patches/system_software_defined_vehicle_samples_qwiklabs_task.patch",
+    "description": "Add AirbagTester service bundle",
+    "tag": "qwiklabs-task",
     "patch_ordering": 2
+  },
+  {
+    "repo_path": "system/software_defined_vehicle/samples",
+    "patch_filename": "patches/system_software_defined_vehicle_samples_hackathon_task.patch",
+    "description": "Add hackathon debugging tasks in CarController and VHAL proxy",
+    "tag": "hackathon-task",
+    "patch_ordering": 3
   },
   {
     "repo_path": "system/software_defined_vehicle/samples",
     "patch_filename": "patches/vhal_proxy_apex_config.patch",
     "description": "Package VhalProxySampleConfig.json in updatable com.android.sdv.sample.vhal_proxy APEX",
     "tag": "hackathon-task",
-    "patch_ordering": 3
+    "patch_ordering": 4
   },
   {
     "repo_path": "packages/services/Car",

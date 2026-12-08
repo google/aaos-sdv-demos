@@ -74,11 +74,13 @@ ARG CARLA_RUNTIME_PKGS="\
 # always owns its own display server and has no PipeWire/portal capture path
 # (https://github.com/selkies-project/selkies/issues/46), so a compositor in the
 # video path can only ever be an extra hop.
-ARG SELKIES_DEB_URL="https://github.com/selkies-project/selkies/releases/download/2.0.0rc0/selkies-2.0.0rc0-ubuntu24.04-amd64.deb"
+ARG SELKIES_DEB_URL="https://github.com/selkies-project/selkies/releases/download/2.2.1/selkies-2.2.1-ubuntu24.04-amd64.deb"
 ARG ANTIGRAVITY_URL="https://storage.googleapis.com/antigravity-public/antigravity-hub/2.19.1-6046815158665216/linux-x64/Antigravity.tar.gz"
 ARG SELKIES_STACK_PKGS="\
   gnome-terminal \
   openbox \
+  pulseaudio \
+  pulseaudio-utils \
   tigervnc-standalone-server \
   tint2 \
   x11-xserver-utils"
@@ -158,10 +160,11 @@ COPY --chmod=755 build-utils/aaos-utils/patch_applier/patch_aaos.py /google/aaos
 COPY --chmod=644 build-utils/aaos-utils/patch_applier/patches.json /google/aaos-utils/patch_applier/patches.json
 COPY --chmod=644 build-utils/aaos-utils/patch_applier/patches/ /google/aaos-utils/patch_applier/patches/
 
-# 6. SDV Utility Scripts, Nginx Config, Startup Hooks and Desktop Units
-#    (NVIDIA setup & X11 + openbox + tint2 + Selkies NVENC desktop setup)
+# 6. SDV Utility Scripts, Nginx Config, PulseAudio Config, Startup Hooks and Desktop Units
+#    (NVIDIA setup & X11 + openbox + tint2 + PulseAudio + Selkies NVENC desktop setup)
 COPY --chmod=644 docker/nginx/default.template /etc/nginx/sites-available/default.template
 COPY --chmod=644 docker/nginx/conf.d/ /etc/nginx/conf.d/
+COPY --chmod=644 docker/pulse/10-sdv-selkies.pa /etc/pulse/default.pa.d/10-sdv-selkies.pa
 COPY --chmod=755 docker/scripts/workstation-startup.d/ /etc/workstation-startup.d/
 COPY --chmod=644 docker/systemd/ /etc/systemd/system/
 COPY --chmod=644 docker/xdg/applications/antigravity.desktop /usr/share/applications/antigravity.desktop
@@ -169,7 +172,8 @@ COPY --chmod=644 docker/xdg/openbox/rc.xml /etc/xdg/openbox/rc.xml
 COPY --chmod=644 docker/scripts/sdv-bashrc-hook/ /google/sdv-bashrc-hook/
 # Override the base image's user_setup.sh.
 COPY --chmod=751 docker/scripts/google/user_setup.sh /google/scripts/user_setup.sh
-RUN chmod 755 /etc/systemd/system/multi-user.target.d \
+RUN chmod 755 /etc/pulse/default.pa.d \
+              /etc/systemd/system/multi-user.target.d \
               /etc/systemd/system/backend-readiness.service.d \
               /google/someip-bridge \
               /google/someip-bridge/external_utils \

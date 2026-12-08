@@ -1,0 +1,27 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Keep virtual sinks/sources ticking continuously so WebRTC capture never stalls
+# when Selkies silence-gates microphone packets during quiet periods.
+unload-module module-suspend-on-idle
+
+# Pre-provision the output sink (captured by Selkies pcmflux) and the virtual
+# microphone source (fed via the input null sink by Selkies AudioPlayback) so
+# Chrome, PulseAudio CLI tools, and Selkies agree on defaults from startup.
+load-module module-null-sink sink_name=output rate=48000 channels=2 sink_properties=device.description="Selkies_Audio_Output"
+load-module module-null-sink sink_name=input rate=24000 channels=1 sink_properties=device.description="Selkies_Mic_Input_Sink"
+load-module module-virtual-source source_name=SelkiesVirtualMic master=input.monitor rate=24000 channels=1 source_properties=device.description="Selkies_Virtual_Microphone"
+
+set-default-sink output
+set-default-source SelkiesVirtualMic

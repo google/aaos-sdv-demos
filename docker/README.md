@@ -51,7 +51,8 @@ By re-wiring the build graph with `docker buildx bake`:
 - **CARLA Utilities**: `/google/carla915-utils/setup_carla.sh` (copied from `build-utils/carla915-utils/`) and environment path hooks.
 - **SOME/IP Bridge**: `/google/someip-bridge/` scripts and client logic for vehicle simulation.
 - **AAOS & Recipe Utilities**: `/google/aaos-utils/` and `/google/recipe/base.sh` (copied from `build-utils/aaos-utils/` and `build-utils/recipe/`) for checkout, building, and patching Android Automotive OS.
-- **Antigravity IDE**: Extracted to `/opt/Antigravity-x64`, auto-started on the left 40% of the desktop via `sdv-antigravity.service`, and accessible at runtime via `antigravity-ide`.
+- **Antigravity IDE**: Extracted to `/opt/Antigravity-x64` and accessible on demand via `antigravity-ide` or the desktop menu (with Openbox window placement snapping it to the left 40% of the screen).
+- **Antigravity ACP Server**: Extracted to `/opt/antigravity-acp` and staged for Android Studio for Platform (ASfP)'s Agent panel (auto-configured for Application Default Credentials when `AGY_ADC_AUTH=true`).
 
 ---
 

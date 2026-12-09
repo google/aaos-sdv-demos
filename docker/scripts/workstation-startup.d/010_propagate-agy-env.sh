@@ -21,7 +21,7 @@ set -euo pipefail
 env_vars=()
 rm -f /etc/profile.d/agy-env.sh /etc/systemd/system.conf.d/20-agy-env.conf
 
-for var in AGY_ADC_AUTH GOOGLE_CLOUD_PROJECT GOOGLE_CLOUD_QUOTA_PROJECT; do
+for var in AGY_ADC_AUTH GOOGLE_CLOUD_PROJECT GOOGLE_CLOUD_QUOTA_PROJECT GOOGLE_CLOUD_LOCATION; do
   if [[ -n "${!var:-}" ]]; then
     env_vars+=("\"${var}=${!var}\"")
     if [[ -f /etc/environment ]]; then

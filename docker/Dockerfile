@@ -76,6 +76,8 @@ ARG CARLA_RUNTIME_PKGS="\
 # video path can only ever be an extra hop.
 ARG SELKIES_DEB_URL="https://github.com/selkies-project/selkies/releases/download/2.2.1/selkies-2.2.1-ubuntu24.04-amd64.deb"
 ARG ANTIGRAVITY_URL="https://storage.googleapis.com/antigravity-public/antigravity-hub/2.19.1-6046815158665216/linux-x64/Antigravity.tar.gz"
+ARG ANTIGRAVITY_ACP_URL="https://dl.google.com/agy-extensions/releases/linux/agy-acp-server-1.5.2-linux-x86_64.zip"
+ARG ANTIGRAVITY_ACP_SHA256="99dd8612450805011619d7b8447ce374c289e00549d8557f36790e1dd6256852"
 ARG SELKIES_STACK_PKGS="\
   gnome-terminal \
   openbox \
@@ -124,6 +126,14 @@ RUN ln -sf /usr/local/bin/google-chrome-stable /usr/local/bin/google-chrome && \
 
 # 1d. Download and extract Antigravity IDE
 RUN curl -fsSL "${ANTIGRAVITY_URL}" | tar -xz -C /opt
+
+# 1e. Download and extract Antigravity ACP server (for ASfP Agent panel)
+RUN curl -fsSL -o /tmp/antigravity-acp.zip "${ANTIGRAVITY_ACP_URL}" && \
+    echo "${ANTIGRAVITY_ACP_SHA256}  /tmp/antigravity-acp.zip" | sha256sum -c - && \
+    mkdir -p /opt/antigravity-acp && \
+    python3 -m zipfile -e /tmp/antigravity-acp.zip /opt/antigravity-acp && \
+    chmod +x /opt/antigravity-acp/agy_acp_server.par /opt/antigravity-acp/localharness_external && \
+    rm -f /tmp/antigravity-acp.zip
 
 # 2. Standalone Python 3.7 environment with CARLA and SOME/IP dependencies
 COPY --from=python:3.7-slim /usr/local /opt/python3.7

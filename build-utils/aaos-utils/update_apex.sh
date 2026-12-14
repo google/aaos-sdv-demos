@@ -44,9 +44,9 @@ Usage: $(basename "$0") [OPTIONS] <apex_name_or_path>
 Update an APEX module on the target Cuttlefish VM and reboot to activate it.
 
 Options:
-  --vm <ivi|media>       Select target VM (default: ivi)
-                           - ivi:   serial 127.0.0.1:6521, searches ${IVI_OUT_DIR}
-                           - media: serial 127.0.0.1:6520, searches ${ANDROID_BUILD_TOP}/out
+  --vm <ivi|media|core>  Select target VM (default: ivi)
+                           - ivi:        serial 127.0.0.1:6521, searches ${IVI_OUT_DIR}
+                           - media|core: serial 127.0.0.1:6520, searches ${ANDROID_BUILD_TOP}/out
   -s, --serial <serial>  Override target ADB device serial
   -b, --build            Build the APEX target via build_soong_target before updating
   --no-reboot            Stage the APEX update without rebooting the device
@@ -69,7 +69,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --vm)
       if [[ $# -lt 2 ]]; then
-        _apex_log "Error: --vm requires an argument (ivi or media)." >&2
+        _apex_log "Error: --vm requires an argument (ivi, media, or core)." >&2
         exit 1
       fi
       VM_TYPE="$2"
@@ -144,7 +144,7 @@ case "${VM_TYPE,,}" in
     )
     ;;
   *)
-    _apex_log "Error: Invalid --vm value '${VM_TYPE}'. Expected 'ivi' or 'media'." >&2
+    _apex_log "Error: Invalid --vm value '${VM_TYPE}'. Expected 'ivi', 'media', or 'core'." >&2
     exit 1
     ;;
 esac
@@ -199,31 +199,7 @@ fi
 _apex_log "Target VM: ${VM_TYPE} (${ADB_SERIAL})"
 _apex_log "APEX file: ${APEX_FILE}"
 
-# Ensure ADB connection
-if [[ "${ADB_SERIAL}" == *:* ]]; then
-  "${ADB_BIN}" connect "${ADB_SERIAL}" >/dev/null 2>&1 || true
-fi
-"${ADB_BIN}" -s "${ADB_SERIAL}" wait-for-device
-
-_apex_log "Staging APEX update on ${ADB_SERIAL}..."
-if "${ADB_BIN}" -s "${ADB_SERIAL}" install --staged -d "${APEX_FILE}"; then
-  _apex_log "Staged APEX via 'adb install --staged -d'."
-else
-  _apex_log "'adb install --staged -d' failed; falling back to pushing directly to /data/apex/active/${APEX_MODULE_NAME}@1.apex..."
-  "${ADB_BIN}" -s "${ADB_SERIAL}" root >/dev/null
-  if [[ "${ADB_SERIAL}" == *:* ]]; then
-    "${ADB_BIN}" connect "${ADB_SERIAL}" >/dev/null 2>&1 || true
-  fi
-  "${ADB_BIN}" -s "${ADB_SERIAL}" wait-for-device
-  "${ADB_BIN}" -s "${ADB_SERIAL}" push "${APEX_FILE}" "/data/apex/active/${APEX_MODULE_NAME}@1.apex"
-  "${ADB_BIN}" -s "${ADB_SERIAL}" shell "chmod 644 /data/apex/active/${APEX_MODULE_NAME}@1.apex && sync"
-  _apex_log "Installed APEX to /data/apex/active/${APEX_MODULE_NAME}@1.apex."
-fi
-
-if [[ "${DO_REBOOT}" == "true" ]]; then
-  _apex_log "Rebooting ${ADB_SERIAL} to activate updated APEX..."
-  "${ADB_BIN}" -s "${ADB_SERIAL}" reboot
-  sleep 3
+adb_ensure_connected() {
   if [[ "${ADB_SERIAL}" == *:* ]]; then
     for _ in {1..30}; do
       if "${ADB_BIN}" connect "${ADB_SERIAL}" 2>/dev/null | grep -qE "connected to|already connected"; then
@@ -233,11 +209,107 @@ if [[ "${DO_REBOOT}" == "true" ]]; then
     done
   fi
   "${ADB_BIN}" -s "${ADB_SERIAL}" wait-for-device
+}
+
+adb_ensure_root() {
+  "${ADB_BIN}" -s "${ADB_SERIAL}" root >/dev/null
+  sleep 1
+  adb_ensure_connected
+}
+
+adb_wait_boot_completed() {
   _apex_log "Waiting for boot_completed on ${ADB_SERIAL}..."
-  # shellcheck disable=SC2016
-  "${ADB_BIN}" -s "${ADB_SERIAL}" shell 'while [[ "$(getprop sys.boot_completed)" != "1" ]]; do sleep 1; done'
+  while [[ "$("${ADB_BIN}" -s "${ADB_SERIAL}" shell 'getprop sys.boot_completed' 2>/dev/null | tr -d '\r')" != "1" ]]; do
+    sleep 1
+  done
+}
+
+adb_reboot_and_wait() {
+  _apex_log "Rebooting ${ADB_SERIAL} to activate APEX..."
+  "${ADB_BIN}" -s "${ADB_SERIAL}" reboot
+  sleep 3
+  adb_ensure_connected
+  adb_wait_boot_completed
+}
+
+verify_apex_mounted() {
+  if ! "${ADB_BIN}" -s "${ADB_SERIAL}" shell "ls -la /apex/${APEX_MODULE_NAME}/" >/dev/null 2>&1; then
+    _apex_log "Error: APEX /apex/${APEX_MODULE_NAME}/ is not mounted after activation." >&2
+    exit 1
+  fi
   _apex_log "Device ${ADB_SERIAL} rebooted and ready. Active mount:"
-  "${ADB_BIN}" -s "${ADB_SERIAL}" shell "ls -la /apex/${APEX_MODULE_NAME}/" || true
+  "${ADB_BIN}" -s "${ADB_SERIAL}" shell "ls -la /apex/${APEX_MODULE_NAME}/"
+}
+
+adb_ensure_connected
+
+UM_CLIENT="/apex/com.android.sdv.sample.update_manager.client/bin/sdv_update_manager_client"
+
+if [[ "${VM_TYPE,,}" == "media" || "${VM_TYPE,,}" == "core" ]] || "${ADB_BIN}" -s "${ADB_SERIAL}" shell "[ -x '${UM_CLIENT}' ]" >/dev/null 2>&1; then
+  adb_ensure_root
+
+  _apex_log "Checking SDV Update Manager state on ${ADB_SERIAL}..."
+  STATUS_OUTPUT="$("${ADB_BIN}" -s "${ADB_SERIAL}" shell "${UM_CLIENT} status" </dev/null 2>/dev/null | tr -d '\r' || true)"
+  UPDATE_STATE="$(printf '%s\n' "${STATUS_OUTPUT}" | awk '/update_state:/ { gsub(/,/, "", $2); print $2; exit }')"
+
+  if [[ -n "${UPDATE_STATE}" && "${UPDATE_STATE}" != "READY" ]]; then
+    _apex_log "Update Manager is in state '${UPDATE_STATE}' (expected READY); cleaning up..."
+    if [[ "${UPDATE_STATE}" != "ACTIVATE_POST_REBOOT_ROLLBACK_COMPLETE" ]]; then
+      "${ADB_BIN}" -s "${ADB_SERIAL}" shell "${UM_CLIENT} rollback" || _apex_log "Warning: Rollback command did not succeed in state '${UPDATE_STATE}'. Continuing..."
+    fi
+    if [[ "${UPDATE_STATE}" == *"POST_REBOOT"* ]]; then
+      _apex_log "Rebooting ${ADB_SERIAL} to complete Update Manager rollback..."
+      adb_reboot_and_wait
+      adb_ensure_root
+    fi
+  fi
+
+  # Push to /data/mydir/ (system_data_file SELinux label required by sdv_update_manager_agent).
+  _apex_log "Staging ${APEX_MODULE_NAME}.apex via SDV Update Manager on ${ADB_SERIAL}..."
+  "${ADB_BIN}" -s "${ADB_SERIAL}" shell "mkdir -p /data/mydir"
+  "${ADB_BIN}" -s "${ADB_SERIAL}" push "${APEX_FILE}" "/data/mydir/${APEX_MODULE_NAME}.apex"
+  "${ADB_BIN}" -s "${ADB_SERIAL}" shell "${UM_CLIENT} prepare service-bundle --boot_attempts 2 --apex_path /data/mydir/${APEX_MODULE_NAME}.apex"
+  "${ADB_BIN}" -s "${ADB_SERIAL}" shell "${UM_CLIENT} activate"
+  _apex_log "Staged and activated APEX via sdv_update_manager_client."
+
+  if [[ "${DO_REBOOT}" == "true" ]]; then
+    adb_reboot_and_wait
+    adb_ensure_root
+
+    _apex_log "Committing APEX update via SDV Update Manager..."
+    commit_ok=false
+    for _ in {1..5}; do
+      if "${ADB_BIN}" -s "${ADB_SERIAL}" shell "${UM_CLIENT} commit"; then
+        commit_ok=true
+        break
+      fi
+      sleep 2
+    done
+    if [[ "${commit_ok}" != "true" ]]; then
+      _apex_log "Error: Update Manager commit failed." >&2
+      exit 1
+    fi
+
+    verify_apex_mounted
+  else
+    _apex_log "Skipping reboot (--no-reboot specified). Reboot ${ADB_SERIAL}, then run '${UM_CLIENT} commit' to finalize."
+  fi
 else
-  _apex_log "Skipping reboot (--no-reboot specified). Reboot ${ADB_SERIAL} to activate the APEX."
+  _apex_log "Staging APEX update on ${ADB_SERIAL}..."
+  if "${ADB_BIN}" -s "${ADB_SERIAL}" install --staged -d "${APEX_FILE}"; then
+    _apex_log "Staged APEX via 'adb install --staged -d'."
+  else
+    _apex_log "'adb install --staged -d' failed; falling back to pushing directly to /data/apex/active/${APEX_MODULE_NAME}@1.apex..."
+    adb_ensure_root
+    "${ADB_BIN}" -s "${ADB_SERIAL}" push "${APEX_FILE}" "/data/apex/active/${APEX_MODULE_NAME}@1.apex"
+    "${ADB_BIN}" -s "${ADB_SERIAL}" shell "chmod 644 /data/apex/active/${APEX_MODULE_NAME}@1.apex && sync"
+    _apex_log "Installed APEX to /data/apex/active/${APEX_MODULE_NAME}@1.apex."
+  fi
+
+  if [[ "${DO_REBOOT}" == "true" ]]; then
+    adb_reboot_and_wait
+    verify_apex_mounted
+  else
+    _apex_log "Skipping reboot (--no-reboot specified). Reboot ${ADB_SERIAL} to activate the APEX."
+  fi
 fi

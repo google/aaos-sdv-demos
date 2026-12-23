@@ -12,22 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Python 3.7 compatibility monkeypatch for typing.Protocol and runtime_checkable."""
+[project]
+name = "carla-someip-bridge"
+version = "0.1.0"
+description = "CARLA 1.0 to SOME/IP bridge and manual control utilities"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "carla==1.0",
+    "numpy==2.5.5",
+    "pygame-ce==2.5.8",
+    "someipy==1.0.0",
+]
 
-try:
-    import typing
-    import typing_extensions
-
-    typing.Protocol = getattr(
-        typing, "Protocol", getattr(typing_extensions, "Protocol", None)
-    )
-    typing.runtime_checkable = getattr(
-        typing,
-        "runtime_checkable",
-        getattr(typing_extensions, "runtime_checkable", None),
-    )
-    typing.TypedDict = getattr(
-        typing, "TypedDict", getattr(typing_extensions, "TypedDict", None)
-    )
-except ImportError:
-    pass
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]

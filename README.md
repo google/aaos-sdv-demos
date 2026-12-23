@@ -24,10 +24,10 @@ Repository containing tools, bridges, and deployment scripts for Software Define
 
 * **`build-utils/`**: Build and deployment utilities for the demo environment:
   * **`aaos-utils/`**: Deployment and patching scripts for checking out, patching, and building the open-source AAOS 26Q2 demo.
-  * **`carla915-utils/`**: Utilities for downloading, installing, and managing CARLA 0.9.15 simulator binaries and additional maps.
+  * **`carla-utils/`**: Utilities for downloading, installing, and managing CARLA 1.0 simulator binaries.
   * **`recipe/`**: Environment configuration presets (`base.sh`) controlling demo installation and runtime parameters.
 * **`car-controller/`**: Source code for car-controller APEX, aaos-26q2 compatible.
-* **`someip-bridge/`**: Python SOME/IP bridge service, environment setup scripts, network configurations, remote execution helpers, and CARLA client control scripts.
+* **`someip-bridge/`**: `uv`-managed Python 3.14 SOME/IP bridge service and CARLA 1.0 client control scripts.
 * **`docker/`**: Container configurations (`docker/Dockerfile`, `docker/docker-bake.hcl`) and Cloud Workstation definitions.
 
 ## System requirements

@@ -45,11 +45,11 @@ printf 'Run \033[1;38;5;23;48;5;254m cat /google/sdv-bashrc-hook/README \033[0m 
 
 # Function for installing CARLA interactively when not pre-baked
 install_carla() {
-  if [ -d "${CARLA_DIR}" ] && [ -f "${CARLA_DIR}/CarlaUE4.sh" ]; then
+  if [ -d "${CARLA_DIR}" ] && [ -f "${CARLA_DIR}/CarlaUnreal.sh" ]; then
     echo "[CARLA] CARLA is already installed at ${CARLA_DIR}. Skipping installation."
     return 0
   fi
-  DEMO_BUILD_PREINSTALL_CARLA="true" /google/carla915-utils/setup_carla.sh --install-dir="${CARLA_DIR}" "$@" || return $?
+  DEMO_BUILD_PREINSTALL_CARLA="true" /google/carla-utils/setup_carla.sh --install-dir="${CARLA_DIR}" "$@" || return $?
   if [ -d "${CARLA_DIR}" ]; then
     case ":${PATH:-}:" in
       *":${CARLA_DIR}:"*) ;;
@@ -60,7 +60,7 @@ install_carla() {
 
 # Function for launching CARLA and SOME/IP bridge in the background
 launch_carla() {
-  if [ ! -f "${CARLA_DIR}/CarlaUE4.sh" ]; then
+  if [ ! -f "${CARLA_DIR}/CarlaUnreal.sh" ]; then
     echo "[CARLA] Error: CARLA is not installed at ${CARLA_DIR}."
     echo "[CARLA] Please run 'install_carla' first to accept the Unreal Engine EULA and install CARLA."
     return 1

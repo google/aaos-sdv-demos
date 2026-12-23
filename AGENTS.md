@@ -10,7 +10,7 @@ Public repository (`google/aaos-sdv-demos`) containing container image definitio
 | :--- | :--- |
 | `docker/` | Cloud Workstations container definition (`Dockerfile`, `docker-bake.hcl`) layered onto `cicd-foundation` ASfP without GNOME/Guacamole, plus `Xtigervnc` + `openbox` + `tint2` + `Selkies` under `systemd/sdv-desktop.target`. |
 | `build-utils/aaos-utils/` | AAOS 26Q2 checkout, patching, and build helpers (`checkout_aaos.sh`, `deploy_aaos_26q2_entry_point.sh`, `build_soong_target.sh`, `update_apex.sh`, `patch_applier/patch_aaos.py`, `patch_applier/patches.json`). |
-| `build-utils/carla915-utils/` | CARLA 0.9.15 & map installation script (`setup_carla.sh`). |
+| `build-utils/carla-utils/` | CARLA 1.0 installation script (`setup_carla.sh`). |
 | `build-utils/recipe/` | Environment presets (`base.sh`) controlling `DEMO_BUILD_BRANCH`, `DEMO_BUILD_CARLA_VERSION`, `DEMO_BUILD_AAOS_PATCHES`, `DEMO_BUILD_CARLA_MAP`, and `DEMO_BUILD_PREINSTALL_CARLA`. |
 | `car-controller/` | Source, VSIDL catalog, orchestration configs, and Android.bp definitions for the `CarController` APEX (`aaos-26q2` compatible). |
 | `someip-bridge/` | Python SOME/IP bridge service, setup scripts, and CARLA client control logic. |
@@ -20,7 +20,7 @@ Public repository (`google/aaos-sdv-demos`) containing container image definitio
 ## 2. Container Image Architecture (`docker/`)
 
 - `docker/docker-bake.hcl` defines the `preflight` -> `common` -> `remote-desktop` (`INSTALL_GUACAMOLE=false`) -> `asfp` -> `sdv-demos` layer chain (skipping the `gnome` layer).
-- `docker/Dockerfile` installs the headless desktop stack (`Xtigervnc` on `:0`, `openbox`, `tint2`, Selkies 2.x with NVENC), `/opt/python3.7` (with CARLA `0.9.15`, `someipy`, `pygame`, `protobuf`), and copies `build-utils/` and `someip-bridge/` under `/google/`.
+- `docker/Dockerfile` installs the headless desktop stack (`Xtigervnc` on `:0`, `openbox`, `tint2`, Selkies 2.x with NVENC), `/google/someip-bridge/.venv` (`uv`-managed Python 3.14 with `carla==1.0`, `someipy`, `pygame-ce`, `numpy`), and copies `build-utils/` and `someip-bridge/` under `/google/`.
 - Desktop services run under `sdv-desktop.target` (`docker/systemd/`).
 - Local container build command:
   ```bash
@@ -31,10 +31,10 @@ Public repository (`google/aaos-sdv-demos`) containing container image definitio
 
 ## 3. Downstream Compatibility & Packaging Conventions
 
-Downstream infrastructure and CI/workflow pipelines may clone `main` directly and consume this repository (for example, overlaying additional `docker buildx bake` targets onto `target "sdv-demos"`, auditing installed third-party packages/licenses, or invoking `/google/aaos-utils/` and `/google/carla915-utils/` inside builder workstations). Keep these contracts intact:
+Downstream infrastructure and CI/workflow pipelines may clone `main` directly and consume this repository (for example, overlaying additional `docker buildx bake` targets onto `target "sdv-demos"`, auditing installed third-party packages/licenses, or invoking `/google/aaos-utils/` and `/google/carla-utils/` inside builder workstations). Keep these contracts intact:
 
 1. **Preserve `docker-bake.hcl` Contracts**: Do not rename `target "sdv-demos"` or break existing `docker-bake.hcl` variables (`IMAGE`, `CACHE_REPO`, `GCP_REGION`, `CICD_WORKSTATIONS_DIR`, `CICD_FOUNDATION_REF`) without coordinating with downstream callers. In particular, `CICD_FOUNDATION_REF` must continue accepting a full 40-character commit SHA override (required by BuildKit git context loaders).
-2. **Keep Installed Packages & Versions Explicit**: When adding, upgrading, or removing APT packages, Python wheels, or external archives in `docker/Dockerfile` or `build-utils/carla915-utils/setup_carla.sh`, pin or document versions explicitly so downstream third-party license manifests stay accurate.
+2. **Keep Installed Packages & Versions Explicit**: When adding, upgrading, or removing APT packages, Python wheels, or external archives in `docker/Dockerfile` or `build-utils/carla-utils/setup_carla.sh`, pin or document versions explicitly so downstream third-party license manifests stay accurate.
 3. **Preserve Patch Tag, Entrypoint & Runtime Interfaces**:
    - Keep `build-utils/aaos-utils/patch_applier/patches.json` tags (such as `base`, `sdv-nexus`, `dark-light-mode`, `ivi-no-gas-extra`, `hackathon-task`, `qwiklabs-task`) and `build-utils/recipe/base.sh` (`DEMO_BUILD_AAOS_PATCHES`, `DEMO_BUILD_PREINSTALL_CARLA`) backward-compatible with callers that append or override flags.
    - Maintain CLI flags on `deploy_aaos_26q2_entry_point.sh` (`--skip-repo-sync`) and `setup_carla.sh` (`-y`, `--yes`, `--skip-license-agreement`).

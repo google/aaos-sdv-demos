@@ -47,8 +47,8 @@ By re-wiring the build graph with `docker buildx bake`:
 
 ### What this derived layer adds (`sdv-asfp-carla-latest`):
 - **Desktop & streaming stack**: a plain headless X server (Xtigervnc on `:0`) with `openbox` for window management and `tint2` for a panel, captured by **Selkies 2.x** and encoded on the T4's **NVENC**.
-- **Python 3.7.17 Isolated Environment**: In `/opt/python3.7` with CARLA `0.9.15`, `someipy`, `pygame`, and `protobuf`.
-- **CARLA Utilities**: `/google/carla915-utils/setup_carla.sh` (copied from `build-utils/carla915-utils/`) and environment path hooks.
+- **uv-Managed Python 3.14 Environment**: In `/google/someip-bridge/.venv` (with Python under `/opt/uv-python`) running `carla==1.0`, `someipy`, `pygame-ce`, and `numpy`.
+- **CARLA Utilities**: `/google/carla-utils/setup_carla.sh` (copied from `build-utils/carla-utils/`) and environment path hooks.
 - **SOME/IP Bridge**: `/google/someip-bridge/` scripts and client logic for vehicle simulation.
 - **AAOS & Recipe Utilities**: `/google/aaos-utils/` and `/google/recipe/base.sh` (copied from `build-utils/aaos-utils/` and `build-utils/recipe/`) for checkout, building, and patching Android Automotive OS.
 - **Antigravity IDE**: Extracted to `/opt/Antigravity-x64` and accessible on demand via `antigravity-ide` or the desktop menu (with Openbox window placement snapping it to the left 40% of the screen).

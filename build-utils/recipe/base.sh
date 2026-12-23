@@ -19,7 +19,7 @@
 
 export DEMO_BUILD_BRANCH="android-latest-release"
 export DEMO_BUILD_WITH_GAS="false" # WIP
-export DEMO_BUILD_CARLA_VERSION="0.9.15"
+export DEMO_BUILD_CARLA_VERSION="1.0"
 export DEMO_BUILD_AAOS_PATCHES="base|sdv-nexus|ivi-no-gas-extra|dark-light-mode|qwiklabs-task"
 export DEMO_BUILD_CARLA_MAP="Town15"
 export DEMO_BUILD_PREINSTALL_CARLA="true"

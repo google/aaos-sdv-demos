@@ -22,8 +22,8 @@
 #       directly atop remote-desktop (INSTALL_GUACAMOLE=false), skipping the gnome layer.
 #
 # Additions:
-#   - Standalone Python 3.7.17 environment with CARLA 0.9.15 and SOME/IP bindings
-#   - CARLA simulator 0.9.15 setup & management utilities
+#   - uv-managed Python 3.14 environment with CARLA 1.0 and SOME/IP bindings
+#   - CARLA simulator 1.0 setup & management utilities
 #   - SOME/IP bridge and client orchestration scripts
 #   - AAOS (Android Automotive OS) latest release demo & patching utilities
 #   - Remote desktop stack: X11 + openbox + tint2 + Selkies NVENC H.264
@@ -47,7 +47,7 @@ ENV DEFAULT_REDIRECT_PATH="/selkies/"
 # Keep Soong's tracked environment aligned across GUI apps (ASfP / SDV APEX Deploy) and CLI shells
 ENV SOONG_GEN_RUST_PROJECT="1"
 
-# Packages required by CARLA 0.9.15 simulation runtime (Vulkan rendering, OpenMP)
+# Packages required by CARLA 1.0 simulation runtime (Vulkan rendering, OpenMP)
 # and by image verification tests.
 #
 # NOTE: `bats` is intentionally installed even though this repository contains no
@@ -135,18 +135,19 @@ RUN curl -fsSL -o /tmp/antigravity-acp.zip "${ANTIGRAVITY_ACP_URL}" && \
     chmod +x /opt/antigravity-acp/agy_acp_server.par /opt/antigravity-acp/localharness_external && \
     rm -f /tmp/antigravity-acp.zip
 
-# 2. Standalone Python 3.7 environment with CARLA and SOME/IP dependencies
-COPY --from=python:3.7-slim /usr/local /opt/python3.7
-ENV PATH="${PATH}:/opt/python3.7/bin"
+# 2. uv-managed Python 3.14 environment with locked CARLA 1.0 and SOME/IP dependencies
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+ENV UV_PYTHON_INSTALL_DIR="/opt/uv-python"
 
-COPY --chmod=644 someip-bridge/sitecustomize.py /opt/python3.7/lib/python3.7/site-packages/sitecustomize.py
-COPY --chmod=644 someip-bridge/requirements.txt /tmp/requirements.txt
+COPY --chmod=644 someip-bridge/pyproject.toml /google/someip-bridge/pyproject.toml
+COPY --chmod=644 someip-bridge/uv.lock /google/someip-bridge/uv.lock
+COPY --chmod=644 someip-bridge/.python-version /google/someip-bridge/.python-version
 
-RUN python3.7 -m pip install --no-cache-dir --ignore-requires-python --require-hashes -r /tmp/requirements.txt && \
-    rm /tmp/requirements.txt
+RUN UV_LINK_MODE=copy uv sync --project /google/someip-bridge --locked --no-dev && \
+    chmod -R a+rX /opt/uv-python /google/someip-bridge/.venv
 
-# 3. CARLA 0.9.15 Setup Utilities (executed on builder workstation)
-COPY --chmod=755 build-utils/carla915-utils/ /google/carla915-utils/
+# 3. CARLA 1.0 Setup Utilities (executed on builder workstation)
+COPY --chmod=755 build-utils/carla-utils/ /google/carla-utils/
 
 # 4. SOME/IP Bridge & Client Utilities
 COPY --chmod=644 someip-bridge/camera_streamer.py /google/someip-bridge/camera_streamer.py
@@ -155,6 +156,8 @@ COPY --chmod=644 someip-bridge/get_data_logic.py /google/someip-bridge/get_data_
 COPY --chmod=755 someip-bridge/run_carla_and_bridge.sh /google/someip-bridge/run_carla_and_bridge.sh
 COPY --chmod=644 someip-bridge/wait_for_carla.py /google/someip-bridge/wait_for_carla.py
 COPY --chmod=644 someip-bridge/external_utils/manual_control.py /google/someip-bridge/external_utils/manual_control.py
+COPY --chmod=644 someip-bridge/external_utils/manual_control_steeringwheel.py /google/someip-bridge/external_utils/manual_control_steeringwheel.py
+COPY --chmod=644 someip-bridge/external_utils/wheel_config.ini /google/someip-bridge/external_utils/wheel_config.ini
 
 # 5. AAOS Demo Utilities (Latest Release)
 COPY --chmod=644 build-utils/recipe/base.sh /google/recipe/base.sh

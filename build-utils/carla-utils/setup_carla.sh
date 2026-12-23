@@ -16,13 +16,10 @@
 set -eo pipefail
 
 # Configuration
-CARLA_VERSION="${DEMO_BUILD_CARLA_VERSION:-0.9.15}"
-CARLA_MAP="${DEMO_BUILD_CARLA_MAP:-Town15}"
+CARLA_VERSION="${DEMO_BUILD_CARLA_VERSION:-1.0}"
 CARLA_URL="${CARLA_URL:-https://downloads.carlasim.com/Linux/CARLA_${CARLA_VERSION}.tar.gz}"
-MAPS_URL="${MAPS_URL:-https://downloads.carlasim.com/Linux/AdditionalMaps_${CARLA_VERSION}.tar.gz}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/Workspace/carla-installation}"
 ARCHIVE_NAME="CARLA_${CARLA_VERSION}.tar.gz"
-MAPS_FILENAME="AdditionalMaps_${CARLA_VERSION}.tar.gz"
 SKIP_LICENSE_AGREEMENT=false
 
 # Colors
@@ -63,7 +60,7 @@ elif [[ "${DEMO_BUILD_PREINSTALL_CARLA:-}" != "true" ]]; then
 fi
 
 ## 1. User Confirmation Prompt
-echo -e "${YELLOW}--- CARLA & Extra Maps Installation Plan ---${NC}"
+echo -e "${YELLOW}--- CARLA Installation Plan ---${NC}"
 echo -e "CARLA Version   : ${CARLA_VERSION}"
 echo -e "Target Directory: ${INSTALL_DIR}"
 echo ""
@@ -77,38 +74,20 @@ if [ "$SKIP_LICENSE_AGREEMENT" != true ]; then
   fi
 fi
 
-## 2. CARLA Binary Installation
-if [ ! -d "$INSTALL_DIR" ]; then
-  log "Downloading CARLA ${CARLA_VERSION} (16GB+)..."
+## 2. CARLA Binary Installation (bundles Town10HD_Opt, Town12, Town15)
+if [ ! -f "$INSTALL_DIR/CarlaUnreal.sh" ]; then
+  log "Downloading CARLA ${CARLA_VERSION} (~14GB)..."
   mkdir -p "$INSTALL_DIR"
-  curl -L "$CARLA_URL" -o "$ARCHIVE_NAME"
+  curl -fL "$CARLA_URL" -o "$ARCHIVE_NAME"
 
   log "Extracting CARLA to ${INSTALL_DIR}..."
-  tar -xzf "$ARCHIVE_NAME" -C "$INSTALL_DIR"
+  tar --strip-components=1 -xzf "$ARCHIVE_NAME" -C "$INSTALL_DIR"
   rm -f "$ARCHIVE_NAME"
   log "CARLA ${CARLA_VERSION} binaries installed successfully to ${INSTALL_DIR}."
 else
-  warn "CARLA directory already exists at ${INSTALL_DIR}. Skipping base download."
-fi
-
-## 3. Additional Maps Installation (Town15, etc.)
-if [ ! -d "$INSTALL_DIR/CarlaUE4/Content/Carla/Maps/${CARLA_MAP}" ]; then
-  mkdir -p "$INSTALL_DIR/Import"
-  MAPS_ARCHIVE_PATH="$INSTALL_DIR/Import/$MAPS_FILENAME"
-
-  if [ ! -f "$MAPS_ARCHIVE_PATH" ]; then
-    log "Downloading additional maps (${CARLA_MAP})..."
-    curl -L "$MAPS_URL" -o "$MAPS_ARCHIVE_PATH"
-  fi
-
-  log "Extracting additional maps to ${INSTALL_DIR}..."
-  tar -xzf "$MAPS_ARCHIVE_PATH" -C "$INSTALL_DIR"
-  rm -f "$MAPS_ARCHIVE_PATH"
-  log "Additional maps installed successfully."
-else
-  log "Additional maps (${CARLA_MAP}) already exist in ${INSTALL_DIR}. Skipping maps download."
+  warn "CARLA is already installed at ${INSTALL_DIR}. Skipping download."
 fi
 
 echo -e "Next steps:"
-echo -e "1. Set up SOME/IP bridge : ${GREEN}cd ../../someip-bridge && ./setup_someip_bridge.sh${NC}"
-echo -e "2. Run simulation         : ${GREEN}cd ../../someip-bridge && ./run_carla_and_bridge.sh --mode=manual-wasd${NC}"
+echo -e "1. Sync SOME/IP bridge deps : ${GREEN}cd ../../someip-bridge && uv sync --locked${NC}"
+echo -e "2. Run simulation          : ${GREEN}cd ../../someip-bridge && ./run_carla_and_bridge.sh --mode=manual-wasd${NC}"

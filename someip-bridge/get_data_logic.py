@@ -24,6 +24,29 @@ import carla
 
 _total_distance_m = 0.0
 _last_timestamp = None
+_cached_physics_control_vehicle_id = None
+_cached_physics_control = None
+_cached_map_key = None
+_cached_map = None
+
+
+def _get_physics_control(vehicle):
+    """Returns cached VehiclePhysicsControl for the active vehicle ID."""
+    global _cached_physics_control_vehicle_id, _cached_physics_control
+    if _cached_physics_control_vehicle_id != vehicle.id or _cached_physics_control is None:
+        _cached_physics_control = vehicle.get_physics_control()
+        _cached_physics_control_vehicle_id = vehicle.id
+    return _cached_physics_control
+
+
+def _get_map(world):
+    """Returns cached carla.Map for the active world to avoid ~90ms per-call RPCs."""
+    global _cached_map_key, _cached_map
+    world_key = (id(world), getattr(world, "id", None))
+    if _cached_map_key != world_key or _cached_map is None:
+        _cached_map = world.get_map()
+        _cached_map_key = world_key
+    return _cached_map
 
 
 def get_vehicle_speed_miles_h(vehicle):
@@ -87,7 +110,7 @@ def get_gnss_data(world, vehicle):
         return 0.0, 0.0, 0.0, 0.0, 0.0
 
     location = vehicle.get_location()
-    geo_location = world.get_map().transform_to_geolocation(location)
+    geo_location = _get_map(world).transform_to_geolocation(location)
 
     v = vehicle.get_velocity()
     speed_m_s = math.sqrt(v.x**2 + v.y**2 + v.z**2)
@@ -117,7 +140,7 @@ def get_vehicle_dynamics(vehicle):
 
     # Steering: steer is -1.0 to 1.0. We scale it by max steer angle.
     # We can fetch max steer from physics control.
-    physics = vehicle.get_physics_control()
+    physics = _get_physics_control(vehicle)
     max_steer = 70.0  # Default fallback
     if physics.wheels:
         max_steer = physics.wheels[0].max_steer_angle
@@ -262,7 +285,7 @@ def get_max_speed_data(vehicle):
     if not vehicle or not vehicle.is_alive:
         return 0.0
     try:
-        physics = vehicle.get_physics_control()
+        physics = _get_physics_control(vehicle)
 
         # Max Speed = (Max RPM / 60) * (1 / (Final Ratio * Min Gear Ratio)) * (Wheel Circumference)
         max_rpm = physics.max_rpm
@@ -390,7 +413,7 @@ def get_wheel_tick_data(vehicle):
     wheel_radius = DEFAULT_WHEEL_RADIUS_M
 
     try:
-        physics = vehicle.get_physics_control()
+        physics = _get_physics_control(vehicle)
         if physics.wheels and len(physics.wheels) >= 4:
             wheel_radius = physics.wheels[0].wheel_radius / 100.0  # cm to m
             w_fl = physics.wheels[0].location
@@ -408,7 +431,7 @@ def get_wheel_tick_data(vehicle):
     # 3. Steering angle (radians)
     max_steer_deg = 70.0
     try:
-        physics = vehicle.get_physics_control()
+        physics = _get_physics_control(vehicle)
         if physics.wheels:
             max_steer_deg = physics.wheels[0].max_steer_angle
     except Exception:

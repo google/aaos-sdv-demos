@@ -158,6 +158,8 @@ class _BaseCameraFifoStreamer:
         bp.set_attribute("image_size_y", str(self.height))
         bp.set_attribute("fov", str(self.fov))
         bp.set_attribute("sensor_tick", str(1.0 / self.fps))
+        if hasattr(bp, "has_attribute") and bp.has_attribute("post_process_profile"):
+            bp.set_attribute("post_process_profile", "AutomotiveHDRClean")
 
         self.sensor = world.spawn_actor(
             bp,

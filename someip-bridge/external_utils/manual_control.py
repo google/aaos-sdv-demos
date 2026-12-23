@@ -302,11 +302,11 @@ class World(object):
             self.player = self.world.try_spawn_actor(blueprint, spawn_point)
             self.show_vehicle_telemetry = False
             self.modify_vehicle_physics(self.player)
-        # Set up the sensors.
-        self.collision_sensor = CollisionSensor(self.player, self.hud)
-        self.lane_invasion_sensor = LaneInvasionSensor(self.player, self.hud)
-        self.gnss_sensor = GnssSensor(self.player)
-        self.imu_sensor = IMUSensor(self.player)
+        # Set up the sensors (collision/lane/gnss/imu disabled to avoid per-tick overhead).
+        self.collision_sensor = None
+        self.lane_invasion_sensor = None
+        self.gnss_sensor = None
+        self.imu_sensor = None
         self.camera_manager = CameraManager(self.player, self.hud, self._gamma, self._post_process_profile)
         self.camera_manager.transform_index = cam_pos_index
         self.camera_manager.set_sensor(cam_index, notify=False)
@@ -388,11 +388,11 @@ class World(object):
         if self.radar_sensor is not None:
             self.toggle_radar()
         sensors = [
-            self.camera_manager.sensor,
-            self.collision_sensor.sensor,
-            self.lane_invasion_sensor.sensor,
-            self.gnss_sensor.sensor,
-            self.imu_sensor.sensor]
+            self.camera_manager.sensor if self.camera_manager else None,
+            self.collision_sensor.sensor if self.collision_sensor else None,
+            self.lane_invasion_sensor.sensor if self.lane_invasion_sensor else None,
+            self.gnss_sensor.sensor if self.gnss_sensor else None,
+            self.imu_sensor.sensor if self.imu_sensor else None]
         for sensor in sensors:
             if sensor is not None:
                 sensor.stop()
@@ -724,6 +724,10 @@ class HUD(object):
         self.simulation_time = 0
         self._show_info = True
         self._info_text = []
+        self._hud_surface = pygame.Surface((260, height), pygame.SRCALPHA)
+        self._hud_dirty = True
+        self._last_hud_update = 0.0
+        self._hud_update_interval = 0.2
         self._server_clock = pygame.time.Clock()
 
         self._show_ackermann_info = False
@@ -739,18 +743,28 @@ class HUD(object):
         self._notifications.tick(world, clock)
         if not self._show_info:
             return
+        now = time.monotonic()
+        if not self._hud_dirty and (now - self._last_hud_update) < self._hud_update_interval:
+            return
+        self._last_hud_update = now
         t = world.player.get_transform()
         v = world.player.get_velocity()
         c = world.player.get_control()
-        compass = world.imu_sensor.compass
+        compass = world.imu_sensor.compass if world.imu_sensor else (t.rotation.yaw + 90.0) % 360.0
         heading = 'N' if compass > 270.5 or compass < 89.5 else ''
         heading += 'S' if 90.5 < compass < 269.5 else ''
         heading += 'E' if 0.5 < compass < 179.5 else ''
         heading += 'W' if 180.5 < compass < 359.5 else ''
-        colhist = world.collision_sensor.get_collision_history()
-        collision = [colhist[x + self.frame - 200] for x in range(0, 200)]
-        max_col = max(1.0, max(collision))
-        collision = [x / max_col for x in collision]
+        if world.collision_sensor:
+            colhist = world.collision_sensor.get_collision_history()
+            collision = [colhist[x + self.frame - 200] for x in range(0, 200)]
+            max_col = max(1.0, max(collision))
+            collision = [x / max_col for x in collision]
+        else:
+            collision = [0.0] * 200
+        accel_str = '(%5.1f,%5.1f,%5.1f)' % world.imu_sensor.accelerometer if world.imu_sensor else 'N/A'
+        gyro_str = '(%5.1f,%5.1f,%5.1f)' % world.imu_sensor.gyroscope if world.imu_sensor else 'N/A'
+        gnss_str = '(% 2.6f, % 3.6f)' % (world.gnss_sensor.lat, world.gnss_sensor.lon) if world.gnss_sensor else 'N/A'
         vehicles = world.world.get_actors().filter('vehicle.*')
         self._info_text = [
             'Server:  % 16.0f FPS' % self.server_fps,
@@ -762,10 +776,10 @@ class HUD(object):
             '',
             'Speed:   % 15.0f km/h' % (3.6 * math.sqrt(v.x**2 + v.y**2 + v.z**2)),
             u'Compass:% 17.0f\N{DEGREE SIGN} % 2s' % (compass, heading),
-            'Accelero: (%5.1f,%5.1f,%5.1f)' % (world.imu_sensor.accelerometer),
-            'Gyroscop: (%5.1f,%5.1f,%5.1f)' % (world.imu_sensor.gyroscope),
+            'Accelero: %18s' % accel_str,
+            'Gyroscop: %18s' % gyro_str,
             'Location:% 20s' % ('(% 5.1f, % 5.1f)' % (t.location.x, t.location.y)),
-            'GNSS:% 24s' % ('(% 2.6f, % 3.6f)' % (world.gnss_sensor.lat, world.gnss_sensor.lon)),
+            'GNSS:% 24s' % gnss_str,
             'Height:  % 18.0f m' % t.location.z,
             '']
         if isinstance(c, carla.VehicleControl):
@@ -802,6 +816,7 @@ class HUD(object):
                     break
                 vehicle_type = get_actor_display_name(vehicle, truncate=22)
                 self._info_text.append('% 4dm %s' % (d, vehicle_type))
+        self._hud_dirty = True
 
     def show_ackermann_info(self, enabled):
         self._show_ackermann_info = enabled
@@ -811,6 +826,7 @@ class HUD(object):
 
     def toggle_info(self):
         self._show_info = not self._show_info
+        self._hud_dirty = True
 
     def notification(self, text, seconds=2.0):
         self._notifications.set_text(text, seconds=seconds)
@@ -820,39 +836,40 @@ class HUD(object):
 
     def render(self, display):
         if self._show_info:
-            info_surface = pygame.Surface((220, self.dim[1]))
-            info_surface.set_alpha(100)
-            display.blit(info_surface, (0, 0))
-            v_offset = 4
-            bar_h_offset = 100
-            bar_width = 106
-            for item in self._info_text:
-                if v_offset + 18 > self.dim[1]:
-                    break
-                if isinstance(item, list):
-                    if len(item) > 1:
-                        points = [(x + 8, v_offset + 8 + (1.0 - y) * 30) for x, y in enumerate(item)]
-                        pygame.draw.lines(display, (255, 136, 0), False, points, 2)
-                    item = None
-                    v_offset += 18
-                elif isinstance(item, tuple):
-                    if isinstance(item[1], bool):
-                        rect = pygame.Rect((bar_h_offset, v_offset + 8), (6, 6))
-                        pygame.draw.rect(display, (255, 255, 255), rect, 0 if item[1] else 1)
-                    else:
-                        rect_border = pygame.Rect((bar_h_offset, v_offset + 8), (bar_width, 6))
-                        pygame.draw.rect(display, (255, 255, 255), rect_border, 1)
-                        f = (item[1] - item[2]) / (item[3] - item[2])
-                        if item[2] < 0.0:
-                            rect = pygame.Rect((bar_h_offset + f * (bar_width - 6), v_offset + 8), (6, 6))
+            if self._hud_dirty:
+                self._hud_surface.fill((0, 0, 0, 100))
+                v_offset = 4
+                bar_h_offset = 100
+                bar_width = 106
+                for item in self._info_text:
+                    if v_offset + 18 > self.dim[1]:
+                        break
+                    if isinstance(item, list):
+                        if len(item) > 1:
+                            points = [(x + 8, v_offset + 8 + (1.0 - y) * 30) for x, y in enumerate(item)]
+                            pygame.draw.lines(self._hud_surface, (255, 136, 0), False, points, 2)
+                        item = None
+                        v_offset += 18
+                    elif isinstance(item, tuple):
+                        if isinstance(item[1], bool):
+                            rect = pygame.Rect((bar_h_offset, v_offset + 8), (6, 6))
+                            pygame.draw.rect(self._hud_surface, (255, 255, 255), rect, 0 if item[1] else 1)
                         else:
-                            rect = pygame.Rect((bar_h_offset, v_offset + 8), (f * bar_width, 6))
-                        pygame.draw.rect(display, (255, 255, 255), rect)
-                    item = item[0]
-                if item:  # At this point has to be a str.
-                    surface = self._font_mono.render(item, True, (255, 255, 255))
-                    display.blit(surface, (8, v_offset))
-                v_offset += 18
+                            rect_border = pygame.Rect((bar_h_offset, v_offset + 8), (bar_width, 6))
+                            pygame.draw.rect(self._hud_surface, (255, 255, 255), rect_border, 1)
+                            f = (item[1] - item[2]) / (item[3] - item[2])
+                            if item[2] < 0.0:
+                                rect = pygame.Rect((bar_h_offset + f * (bar_width - 6), v_offset + 8), (6, 6))
+                            else:
+                                rect = pygame.Rect((bar_h_offset, v_offset + 8), (f * bar_width, 6))
+                            pygame.draw.rect(self._hud_surface, (255, 255, 255), rect)
+                        item = item[0]
+                    if item:  # At this point has to be a str.
+                        surface = self._font_mono.render(item, True, (255, 255, 255))
+                        self._hud_surface.blit(surface, (8, v_offset))
+                    v_offset += 18
+                self._hud_dirty = False
+            display.blit(self._hud_surface, (0, 0))
         self._notifications.render(display)
         self.help.render(display)
 
@@ -883,7 +900,8 @@ class FadingText(object):
         self.surface.set_alpha(500.0 * self.seconds_left)
 
     def render(self, display):
-        display.blit(self.surface, self.pos)
+        if self.seconds_left > 0.0:
+            display.blit(self.surface, self.pos)
 
 
 # ==============================================================================
@@ -1131,7 +1149,7 @@ SENSOR_WARMUP_SECONDS = 0.2
 
 
 class CameraManager(object):
-    def __init__(self, parent_actor, hud, gamma_correction, post_process_profile='Default'):
+    def __init__(self, parent_actor, hud, gamma_correction, post_process_profile='AutomotiveHDRClean'):
         self.sensor = None
         self.surface = None
         self._warmup_until = None
@@ -1390,7 +1408,7 @@ def game_loop(args):
         while True:
             if args.sync:
                 sim_world.tick()
-            clock.tick_busy_loop(target_fps)
+            clock.tick(target_fps)
             if controller.parse_events(client, world, clock, args.sync):
                 return
             world.tick(clock)
@@ -1437,8 +1455,8 @@ def main():
         '-a', '--autopilot', action='store_true',
         help='enable autopilot')
     argparser.add_argument(
-        '--res', metavar='WIDTHxHEIGHT', default='1280x720',
-        help='window resolution (default: 1280x720)')
+        '--res', metavar='WIDTHxHEIGHT', default='960x540',
+        help='window resolution (default: 960x540)')
     argparser.add_argument(
         '--filter', metavar='PATTERN', default='vehicle.*',
         help='actor filter (default: "vehicle.*")')
@@ -1452,12 +1470,11 @@ def main():
         '--gamma', default=1.0, type=float,
         help='Gamma correction of the camera (default: 1.0)')
     argparser.add_argument(
-        '--post-process-profile', metavar='NAME', default='Default',
+        '--post-process-profile', metavar='NAME', default='AutomotiveHDRClean',
         help='camera post-process profile to load, i.e. a file name (without '
              '.json) under Unreal/CarlaUnreal/Content/Carla/Config/PostProcess/ '
-             '-- e.g. "Default" or "GoPro" (default: "Default", the server\'s '
-             'sensor profile, carla.PostProcess.Profile). K / Shift+K cycles '
-             'the profiles at runtime')
+             '-- e.g. "AutomotiveHDRClean" or "GoPro" (default: '
+             '"AutomotiveHDRClean"). K / Shift+K cycles the profiles at runtime')
     argparser.add_argument(
         '--sync', action=argparse.BooleanOptionalAction, default=True,
         help='Activate synchronous mode execution (default: True)')

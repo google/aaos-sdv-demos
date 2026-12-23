@@ -26,7 +26,7 @@ ENABLE_CAMERA_STREAM=false
 CAMERA_FIFO_PATH=""
 ENABLE_FRONT_CAMERA_STREAM=false
 FRONT_CAMERA_FIFO_PATH=""
-QUALITY="Epic"
+QUALITY="Low"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -76,7 +76,7 @@ while [[ $# -gt 0 ]]; do
       echo "Usage: $(basename "$0") [options]"
       echo "  --mode=MODE                     Simulation mode: auto, manual-wasd, manual-wheel"
       echo "  -d, --carla-dir=DIR             CARLA installation path (default: ~/Workspace/carla-installation)"
-      echo "  --quality=QUALITY               CARLA render quality (default: Epic, or Low)"
+      echo "  --quality=QUALITY               CARLA render quality (Low or Epic; default: Low)"
       echo "  --enable-camera-stream          Stream rear-view camera to Cuttlefish FIFO (/tmp/v4l2_fifo)"
       echo "  --camera-fifo-path=PATH         Custom named pipe path for rear camera stream"
       echo "  --enable-front-camera-stream    Stream front-facing camera on demand to Cuttlefish FIFO (/tmp/v4l2_front_fifo)"

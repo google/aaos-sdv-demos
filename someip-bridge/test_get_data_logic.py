@@ -98,6 +98,59 @@ class TestGetDataLogicCarla10(unittest.TestCase):
         self.assertGreater(fl1, fr1)
         self.assertGreater(rr1, 0)
 
+    def test_physics_control_is_cached_per_vehicle_id(self):
+        get_data_logic._cached_physics_control_vehicle_id = None
+        get_data_logic._cached_physics_control = None
+        calls = 0
+        base = _make_carla10_vehicle(vehicle_id=101)
+        orig_get_phys = base.get_physics_control
+
+        def counted_get_phys():
+            nonlocal calls
+            calls += 1
+            return orig_get_phys()
+
+        base.get_physics_control = counted_get_phys
+        get_data_logic.get_vehicle_dynamics(base)
+        get_data_logic.get_max_speed_data(base)
+        get_data_logic.get_wheel_tick_data(base)
+        get_data_logic.get_wheel_tick_data(base)
+        self.assertEqual(calls, 1)
+
+        base2 = _make_carla10_vehicle(vehicle_id=102)
+        base2.get_physics_control = counted_get_phys
+        get_data_logic.get_max_speed_data(base2)
+        self.assertEqual(calls, 2)
+
+    def test_gnss_caches_world_map(self):
+        get_data_logic._cached_map_key = None
+        get_data_logic._cached_map = None
+        map_calls = 0
+        geo = types.SimpleNamespace(latitude=1.0, longitude=2.0, altitude=3.0)
+
+        def make_world(world_id):
+            def get_map():
+                nonlocal map_calls
+                map_calls += 1
+                return types.SimpleNamespace(transform_to_geolocation=lambda _loc: geo)
+
+            return types.SimpleNamespace(id=world_id, get_map=get_map)
+
+        veh = types.SimpleNamespace(
+            is_alive=True,
+            get_location=lambda: types.SimpleNamespace(x=0.0, y=0.0, z=0.0),
+            get_velocity=lambda: types.SimpleNamespace(x=0.0, y=0.0, z=0.0),
+            get_transform=lambda: types.SimpleNamespace(rotation=types.SimpleNamespace(yaw=0.0)),
+        )
+        w1 = make_world(1)
+        get_data_logic.get_gnss_data(w1, veh)
+        get_data_logic.get_gnss_data(w1, veh)
+        self.assertEqual(map_calls, 1)
+
+        w2 = make_world(2)
+        get_data_logic.get_gnss_data(w2, veh)
+        self.assertEqual(map_calls, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

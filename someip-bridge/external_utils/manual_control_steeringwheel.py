@@ -1,4 +1,4 @@
-#!/usr/bin/env python3.7
+#!/usr/bin/env python3
 
 # Copyright (c) 2019 Intel Labs
 #
@@ -40,13 +40,7 @@ import re
 import sys
 import weakref
 
-if sys.version_info >= (3, 0):
-
-    from configparser import ConfigParser
-
-else:
-
-    from ConfigParser import RawConfigParser as ConfigParser
+from configparser import ConfigParser
 
 try:
     import pygame
@@ -323,7 +317,7 @@ class DualControl(object):
         self._joystick.init()
 
         self._parser = ConfigParser()
-        self._parser.read('wheel_config.ini')
+        self._parser.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wheel_config.ini'))
         self._steer_idx = int(
             self._parser.get('G923 Racing Wheel', 'steering_wheel'))
         self._throttle_idx = int(
@@ -969,8 +963,8 @@ def main():
     argparser.add_argument(
         '--generation',
         metavar='G',
-        default='2',
-        help='restrict to certain actor generation (values: "1","2","All" - default: "2")')
+        default='3',
+        help='restrict to certain actor generation (values: "1","2","3","All" - default: "3")')
     args = argparser.parse_args()
 
     args.width, args.height = [int(x) for x in args.res.split('x')]

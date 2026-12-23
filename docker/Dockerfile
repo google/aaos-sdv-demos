@@ -153,6 +153,7 @@ COPY --chmod=644 someip-bridge/camera_streamer.py /google/someip-bridge/camera_s
 COPY --chmod=644 someip-bridge/carla_someip_client.py /google/someip-bridge/carla_someip_client.py
 COPY --chmod=644 someip-bridge/get_data_logic.py /google/someip-bridge/get_data_logic.py
 COPY --chmod=755 someip-bridge/run_carla_and_bridge.sh /google/someip-bridge/run_carla_and_bridge.sh
+COPY --chmod=644 someip-bridge/wait_for_carla.py /google/someip-bridge/wait_for_carla.py
 COPY --chmod=644 someip-bridge/external_utils/manual_control.py /google/someip-bridge/external_utils/manual_control.py
 
 # 5. AAOS Demo Utilities (Latest Release)

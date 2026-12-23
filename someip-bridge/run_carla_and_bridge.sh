@@ -157,8 +157,13 @@ fi
 MONITORED_PIDS=()
 
 cleanup() {
+  local exit_code="${1:-0}"
   trap - SIGINT SIGTERM SIGHUP EXIT
   echo -e "\nShutting down simulation stack..."
+
+  if [ -n "${CARLA_PID:-}" ] && kill -0 "$CARLA_PID" 2> /dev/null; then
+    kill "$CARLA_PID" 2> /dev/null || true
+  fi
 
   # Aggressive sweep for components (handles orphaning)
   pkill -9 -f "CarlaUE4-Linux-Shipping" 2> /dev/null
@@ -175,11 +180,11 @@ cleanup() {
   pkill -9 -f "steering_control.py" 2> /dev/null
 
   echo "Cleanup complete."
-  exit 0
+  exit "$exit_code"
 }
 
 # Register the cleanup function for signals and exit
-trap cleanup SIGINT SIGTERM SIGHUP EXIT
+trap 'cleanup 0' SIGINT SIGTERM SIGHUP EXIT
 
 # --- Launch Sequence ---
 RENDERER_FLAG=""
@@ -193,17 +198,15 @@ SDL_VIDEODRIVER=dummy "$CARLA_PATH" $RENDERER_FLAG -quality-level="$QUALITY" -ca
 CARLA_PID=$!
 MONITORED_PIDS+=("$CARLA_PID")
 
-echo "Waiting for simulator to warm up..."
-sleep 10
-
 # Note: Extra maps (Town15) are installed by setup_carla.sh
 CARLA_MAP="${DEMO_BUILD_CARLA_MAP:-Town15}"
-echo "Loading CARLA map: ${CARLA_MAP}..."
-"$PYTHON_EXEC" "$CARLA_DIR/PythonAPI/util/config.py" -p "$CARLA_MAIN_PORT" -m "$CARLA_MAP" 2> /dev/null || true
-
-# Wait for CARLA server to finish map transition and stabilize before client connections
-echo "Waiting for map initialization to settle..."
-sleep 6
+echo "Waiting for CARLA simulator to become ready (target map: ${CARLA_MAP})..."
+if ! "$PYTHON_EXEC" "${SCRIPT_DIR}/wait_for_carla.py" \
+  --map="$CARLA_MAP" \
+  --pid="$CARLA_PID"; then
+  echo "Error: CARLA startup or map initialization failed; aborting." >&2
+  cleanup 1
+fi
 
 if [ "$SPAWN_CAMERA" = true ]; then
   echo "Starting Camera Display Client..."

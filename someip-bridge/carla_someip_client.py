@@ -16,27 +16,8 @@
 
 # pylint: disable=import-error, broad-exception-caught, invalid-name, too-many-locals, too-many-statements, wrong-import-position, wrong-import-order, ungrouped-imports, missing-function-docstring, missing-class-docstring, protected-access, unused-argument, too-many-arguments, too-many-positional-arguments, global-statement
 
-# Monkeypatch: Typing support for python3.7, required by someipy==1.0
-import ipaddress
-import sys
-import typing
-
-
-try:
-    from typing import Protocol, TypedDict
-except ImportError:
-    from typing_extensions import Protocol
-    from typing_extensions import TypedDict
-
-    # Inject into the global typing module
-    typing.TypedDict = TypedDict
-    typing.Protocol = Protocol
-
-    # Some libraries check sys.modules directly, so we ensure consistency
-    sys.modules["typing"].TypedDict = TypedDict
-    sys.modules["typing"].Protocol = Protocol
-
 import argparse
+import ipaddress
 import asyncio
 from dataclasses import dataclass
 from enum import auto

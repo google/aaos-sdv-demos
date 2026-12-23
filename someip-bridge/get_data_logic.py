@@ -269,16 +269,15 @@ def get_max_speed_data(vehicle):
         final_ratio = physics.final_ratio
 
         # Get minimum forward gear ratio (highest gear)
-        if not physics.forward_gears:
+        positive_ratios = [r for r in physics.forward_gear_ratios if r > 0]
+        if not positive_ratios:
             return 0.0
-        min_gear_ratio = min(
-            gear.ratio for gear in physics.forward_gears if gear.ratio > 0
-        )
+        min_gear_ratio = min(positive_ratios)
 
-        # Wheel radius in meters
+        # Wheel radius in meters (CARLA WheelPhysicsControl reports wheel_radius in cm)
         if not physics.wheels:
             return 0.0
-        wheel_radius = physics.wheels[0].radius / 100.0
+        wheel_radius = physics.wheels[0].wheel_radius / 100.0
 
         # Speed in m/s
         max_speed_ms = (
@@ -393,12 +392,12 @@ def get_wheel_tick_data(vehicle):
     try:
         physics = vehicle.get_physics_control()
         if physics.wheels and len(physics.wheels) >= 4:
-            wheel_radius = physics.wheels[0].radius / 100.0  # cm to m
-            w_fl = physics.wheels[0].position
-            w_fr = physics.wheels[1].position
-            w_rl = physics.wheels[2].position
-            track_width = abs(w_fl.y - w_fr.y) / 100.0
-            wheelbase = abs(w_fl.x - w_rl.x) / 100.0
+            wheel_radius = physics.wheels[0].wheel_radius / 100.0  # cm to m
+            w_fl = physics.wheels[0].location
+            w_fr = physics.wheels[1].location
+            w_rl = physics.wheels[2].location
+            track_width = math.hypot(w_fl.x - w_fr.x, w_fl.y - w_fr.y)
+            wheelbase = math.hypot(w_fl.x - w_rl.x, w_fl.y - w_rl.y)
             if track_width < 0.5:
                 track_width = DEFAULT_TRACK_WIDTH_M
             if wheelbase < 0.5:

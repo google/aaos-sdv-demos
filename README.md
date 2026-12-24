@@ -27,7 +27,7 @@ Repository containing tools, bridges, and deployment scripts for Software Define
   * **`carla915-utils/`**: Utilities for downloading, installing, and managing CARLA 0.9.15 simulator binaries and additional maps.
   * **`recipe/`**: Environment configuration presets (`base.sh`) controlling demo installation and runtime parameters.
 * **`car-controller/`**: Source code for car-controller APEX, aaos-26q2 compatible.
-* **`someip-bridge/`**: Python SOME/IP bridge service, environment setup scripts, network configurations, remote execution helpers, and CARLA client control scripts.
+* **`someip-bridge/`**: Python SOME/IP bridge service (`uv`-managed Python 3.10), CARLA 0.9.15 client controls, and launcher scripts.
 * **`docker/`**: Container configurations (`docker/Dockerfile`, `docker/docker-bake.hcl`) and Cloud Workstation definitions.
 
 ## System requirements

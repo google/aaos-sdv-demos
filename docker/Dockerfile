@@ -22,7 +22,7 @@
 #       directly atop remote-desktop (INSTALL_GUACAMOLE=false), skipping the gnome layer.
 #
 # Additions:
-#   - Standalone Python 3.7.17 environment with CARLA 0.9.15 and SOME/IP bindings
+#   - Standalone Python 3.10 environment managed by uv with CARLA 0.9.15 and SOME/IP bindings
 #   - CARLA simulator 0.9.15 setup & management utilities
 #   - SOME/IP bridge and client orchestration scripts
 #   - AAOS (Android Automotive OS) latest release demo & patching utilities
@@ -135,15 +135,13 @@ RUN curl -fsSL -o /tmp/antigravity-acp.zip "${ANTIGRAVITY_ACP_URL}" && \
     chmod +x /opt/antigravity-acp/agy_acp_server.par /opt/antigravity-acp/localharness_external && \
     rm -f /tmp/antigravity-acp.zip
 
-# 2. Standalone Python 3.7 environment with CARLA and SOME/IP dependencies
-COPY --from=python:3.7-slim /usr/local /opt/python3.7
-ENV PATH="${PATH}:/opt/python3.7/bin"
+# 2. Standalone Python 3.10 environment managed by uv with CARLA 0.9.15 and SOME/IP dependencies
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /usr/local/bin/
+ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python
 
-COPY --chmod=644 someip-bridge/sitecustomize.py /opt/python3.7/lib/python3.7/site-packages/sitecustomize.py
-COPY --chmod=644 someip-bridge/requirements.txt /tmp/requirements.txt
+COPY --chmod=644 someip-bridge/pyproject.toml someip-bridge/uv.lock someip-bridge/.python-version /google/someip-bridge/
 
-RUN python3.7 -m pip install --no-cache-dir --ignore-requires-python --require-hashes -r /tmp/requirements.txt && \
-    rm /tmp/requirements.txt
+RUN uv sync --project /google/someip-bridge --locked --no-dev --no-cache
 
 # 3. CARLA 0.9.15 Setup Utilities (executed on builder workstation)
 COPY --chmod=755 build-utils/carla915-utils/ /google/carla915-utils/
@@ -155,6 +153,8 @@ COPY --chmod=644 someip-bridge/get_data_logic.py /google/someip-bridge/get_data_
 COPY --chmod=755 someip-bridge/run_carla_and_bridge.sh /google/someip-bridge/run_carla_and_bridge.sh
 COPY --chmod=644 someip-bridge/wait_for_carla.py /google/someip-bridge/wait_for_carla.py
 COPY --chmod=644 someip-bridge/external_utils/manual_control.py /google/someip-bridge/external_utils/manual_control.py
+COPY --chmod=644 someip-bridge/external_utils/manual_control_steeringwheel.py /google/someip-bridge/external_utils/manual_control_steeringwheel.py
+COPY --chmod=644 someip-bridge/external_utils/wheel_config.ini /google/someip-bridge/external_utils/wheel_config.ini
 
 # 5. AAOS Demo Utilities (Latest Release)
 COPY --chmod=644 build-utils/recipe/base.sh /google/recipe/base.sh

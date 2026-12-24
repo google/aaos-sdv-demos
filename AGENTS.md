@@ -13,14 +13,14 @@ Public repository (`google/aaos-sdv-demos`) containing container image definitio
 | `build-utils/carla915-utils/` | CARLA 0.9.15 & map installation script (`setup_carla.sh`). |
 | `build-utils/recipe/` | Environment presets (`base.sh`) controlling `DEMO_BUILD_BRANCH`, `DEMO_BUILD_CARLA_VERSION`, `DEMO_BUILD_AAOS_PATCHES`, `DEMO_BUILD_CARLA_MAP`, and `DEMO_BUILD_PREINSTALL_CARLA`. |
 | `car-controller/` | Source, VSIDL catalog, orchestration configs, and Android.bp definitions for the `CarController` APEX (`aaos-26q2` compatible). |
-| `someip-bridge/` | Python SOME/IP bridge service, setup scripts, and CARLA client control logic. |
+| `someip-bridge/` | Python SOME/IP bridge service (`uv` + Python 3.10), `pyproject.toml`/`uv.lock`, and CARLA client control logic. |
 
 ---
 
 ## 2. Container Image Architecture (`docker/`)
 
 - `docker/docker-bake.hcl` defines the `preflight` -> `common` -> `remote-desktop` (`INSTALL_GUACAMOLE=false`) -> `asfp` -> `sdv-demos` layer chain (skipping the `gnome` layer).
-- `docker/Dockerfile` installs the headless desktop stack (`Xtigervnc` on `:0`, `openbox`, `tint2`, Selkies 2.x with NVENC), `/opt/python3.7` (with CARLA `0.9.15`, `someipy`, `pygame`, `protobuf`), and copies `build-utils/` and `someip-bridge/` under `/google/`.
+- `docker/Dockerfile` installs the headless desktop stack (`Xtigervnc` on `:0`, `openbox`, `tint2`, Selkies 2.x with NVENC), `uv` + `/google/someip-bridge/.venv` (Python 3.10 with CARLA `0.9.15`, `someipy`, `pygame-ce`, `numpy`), and copies `build-utils/` and `someip-bridge/` under `/google/`.
 - Desktop services run under `sdv-desktop.target` (`docker/systemd/`).
 - Local container build command:
   ```bash

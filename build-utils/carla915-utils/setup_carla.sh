@@ -110,5 +110,5 @@ else
 fi
 
 echo -e "Next steps:"
-echo -e "1. Set up SOME/IP bridge : ${GREEN}cd ../../someip-bridge && ./setup_someip_bridge.sh${NC}"
+echo -e "1. Set up SOME/IP bridge : ${GREEN}cd ../../someip-bridge && uv sync --locked --no-dev${NC}"
 echo -e "2. Run simulation         : ${GREEN}cd ../../someip-bridge && ./run_carla_and_bridge.sh --mode=manual-wasd${NC}"

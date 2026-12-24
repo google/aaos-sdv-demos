@@ -1,4 +1,4 @@
-#!/usr/bin/env python3.7
+#!/usr/bin/env python3
 
 # Copyright (c) 2019 Computer Vision Center (CVC) at the Universitat Autonoma de
 # Barcelona (UAB).
@@ -761,6 +761,8 @@ class HUD(object):
         self.simulation_time = 0
         self._show_info = True
         self._info_text = []
+        self._hud_surface = pygame.Surface((260, height), pygame.SRCALPHA)
+        self._hud_dirty = True
         self._server_clock = pygame.time.Clock()
 
         self._show_ackermann_info = False
@@ -851,6 +853,7 @@ class HUD(object):
                     break
                 vehicle_type = get_actor_display_name(vehicle, truncate=22)
                 self._info_text.append('% 4dm %s' % (d, vehicle_type))
+        self._hud_dirty = True
 
     def show_ackermann_info(self, enabled):
         self._show_ackermann_info = enabled
@@ -860,6 +863,7 @@ class HUD(object):
 
     def toggle_info(self):
         self._show_info = not self._show_info
+        self._hud_dirty = True
 
     def notification(self, text, seconds=2.0):
         self._notifications.set_text(text, seconds=seconds)
@@ -869,39 +873,40 @@ class HUD(object):
 
     def render(self, display):
         if self._show_info:
-            info_surface = pygame.Surface((220, self.dim[1]))
-            info_surface.set_alpha(100)
-            display.blit(info_surface, (0, 0))
-            v_offset = 4
-            bar_h_offset = 100
-            bar_width = 106
-            for item in self._info_text:
-                if v_offset + 18 > self.dim[1]:
-                    break
-                if isinstance(item, list):
-                    if len(item) > 1:
-                        points = [(x + 8, v_offset + 8 + (1.0 - y) * 30) for x, y in enumerate(item)]
-                        pygame.draw.lines(display, (255, 136, 0), False, points, 2)
-                    item = None
-                    v_offset += 18
-                elif isinstance(item, tuple):
-                    if isinstance(item[1], bool):
-                        rect = pygame.Rect((bar_h_offset, v_offset + 8), (6, 6))
-                        pygame.draw.rect(display, (255, 255, 255), rect, 0 if item[1] else 1)
-                    else:
-                        rect_border = pygame.Rect((bar_h_offset, v_offset + 8), (bar_width, 6))
-                        pygame.draw.rect(display, (255, 255, 255), rect_border, 1)
-                        f = (item[1] - item[2]) / (item[3] - item[2])
-                        if item[2] < 0.0:
-                            rect = pygame.Rect((bar_h_offset + f * (bar_width - 6), v_offset + 8), (6, 6))
+            if self._hud_dirty:
+                self._hud_surface.fill((0, 0, 0, 100))
+                v_offset = 4
+                bar_h_offset = 100
+                bar_width = 106
+                for item in self._info_text:
+                    if v_offset + 18 > self.dim[1]:
+                        break
+                    if isinstance(item, list):
+                        if len(item) > 1:
+                            points = [(x + 8, v_offset + 8 + (1.0 - y) * 30) for x, y in enumerate(item)]
+                            pygame.draw.lines(self._hud_surface, (255, 136, 0), False, points, 2)
+                        item = None
+                        v_offset += 18
+                    elif isinstance(item, tuple):
+                        if isinstance(item[1], bool):
+                            rect = pygame.Rect((bar_h_offset, v_offset + 8), (6, 6))
+                            pygame.draw.rect(self._hud_surface, (255, 255, 255), rect, 0 if item[1] else 1)
                         else:
-                            rect = pygame.Rect((bar_h_offset, v_offset + 8), (f * bar_width, 6))
-                        pygame.draw.rect(display, (255, 255, 255), rect)
-                    item = item[0]
-                if item:  # At this point has to be a str.
-                    surface = self._font_mono.render(item, True, (255, 255, 255))
-                    display.blit(surface, (8, v_offset))
-                v_offset += 18
+                            rect_border = pygame.Rect((bar_h_offset, v_offset + 8), (bar_width, 6))
+                            pygame.draw.rect(self._hud_surface, (255, 255, 255), rect_border, 1)
+                            f = (item[1] - item[2]) / (item[3] - item[2])
+                            if item[2] < 0.0:
+                                rect = pygame.Rect((bar_h_offset + f * (bar_width - 6), v_offset + 8), (6, 6))
+                            else:
+                                rect = pygame.Rect((bar_h_offset, v_offset + 8), (f * bar_width, 6))
+                            pygame.draw.rect(self._hud_surface, (255, 255, 255), rect)
+                        item = item[0]
+                    if item:  # At this point has to be a str.
+                        surface = self._font_mono.render(item, True, (255, 255, 255))
+                        self._hud_surface.blit(surface, (8, v_offset))
+                    v_offset += 18
+                self._hud_dirty = False
+            display.blit(self._hud_surface, (0, 0))
         self._notifications.render(display)
         self.help.render(display)
 
@@ -932,7 +937,8 @@ class FadingText(object):
         self.surface.set_alpha(500.0 * self.seconds_left)
 
     def render(self, display):
-        display.blit(self.surface, self.pos)
+        if self.seconds_left > 0.0:
+            display.blit(self.surface, self.pos)
 
 
 # ==============================================================================
@@ -1285,7 +1291,7 @@ class CameraManager(object):
             # Example of converting the raw_data from a carla.DVSEventArray
             # sensor into a NumPy array and using it as an image
             dvs_events = np.frombuffer(image.raw_data, dtype=np.dtype([
-                ('x', np.uint16), ('y', np.uint16), ('t', np.int64), ('pol', np.bool)]))
+                ('x', np.uint16), ('y', np.uint16), ('t', np.int64), ('pol', np.bool_)]))
             dvs_img = np.zeros((image.height, image.width, 3), dtype=np.uint8)
             # Blue is positive, red is negative
             dvs_img[dvs_events[:]['y'], dvs_events[:]['x'], dvs_events[:]['pol'] * 2] = 255
@@ -1351,7 +1357,7 @@ def game_loop(args):
         clock = pygame.time.Clock()
         while True:
             sim_world.tick()
-            clock.tick_busy_loop(target_fps)
+            clock.tick(target_fps)
             if controller.parse_events(client, world, clock):
                 return
             world.tick(clock)

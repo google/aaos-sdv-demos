@@ -1,4 +1,4 @@
-#!/usr/bin/env python3.7
+#!/usr/bin/env python3
 
 # Copyright (c) 2019 Intel Labs
 #
@@ -188,6 +188,7 @@ def get_initial_spawn_point(carla_map):
 class World(object):
     def __init__(self, carla_world, hud, actor_filter, actor_generation):
         self.world = carla_world
+        self.map = self.world.get_map()
         self.hud = hud
         self.player = None
         self.initial_spawn_point = None
@@ -557,7 +558,7 @@ class HUD(object):
             'Client:  % 16.0f FPS' % clock.get_fps(),
             '',
             'Vehicle: % 20s' % get_actor_display_name(world.player, truncate=20),
-            'Map:     % 20s' % world.world.get_map().name.split('/')[-1],
+            'Map:     % 20s' % world.map.name.split('/')[-1],
             'Simulation time: % 12s' % datetime.timedelta(seconds=int(self.simulation_time)),
             '',
             'Speed:   % 15.0f km/h' % (3.6 * math.sqrt(v.x**2 + v.y**2 + v.z**2)),
@@ -868,12 +869,12 @@ class CameraManager(object):
         self = weak_self()
         if not self:
             return
-        image.convert(self.sensors[self.index][1])
-        array = np.frombuffer(image.raw_data, dtype=np.dtype("uint8"))
-        array = np.reshape(array, (image.height, image.width, 4))
-        array = array[:, :, :3]
-        array = array[:, :, ::-1]
-        self.surface = pygame.surfarray.make_surface(array.swapaxes(0, 1))
+        if self.sensors[self.index][1] != cc.Raw:
+            image.convert(self.sensors[self.index][1])
+        surface = pygame.image.frombuffer(
+            image.raw_data, (image.width, image.height), 'BGRA')
+        surface.set_alpha(None)
+        self.surface = surface
         if self.recording:
             image.save_to_disk('_out/%08d' % image.frame)
 
@@ -910,7 +911,7 @@ def game_loop(args):
         clock = pygame.time.Clock()
         while True:
             world.world.tick()
-            clock.tick_busy_loop(target_fps)
+            clock.tick(target_fps)
             if controller.parse_events(world, clock):
                 return
             world.tick(clock)
